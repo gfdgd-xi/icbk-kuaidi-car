@@ -62,12 +62,11 @@ private:
         while(positionList.size() != 0) {
             Position pos = positionList.at(0);
             RCLCPP_INFO(this->get_logger(), "aaaa");
-            double x = pos.x;
-            double y = pos.y;
-
-             movePos(pos.x, pos.y);
-            
+            movePos(pos.x, pos.y);
             positionList.erase(positionList.begin());
+            RCLCPP_INFO(this->get_logger(), "签收，剩余%d个", positionList.size());
+            
+            
         }
         robotIsRun = false;
     }
@@ -78,8 +77,6 @@ private:
         rolling(0);
         while (!detectXRight(x))
         {
-            
-            RCLCPP_INFO(this->get_logger(), "xxxx");
             double d = x - current_position_.x;
             if (d > 0) {
                 setVel(20, 0);
@@ -107,9 +104,7 @@ private:
         setVel(0, 0);
         rolling(90);
         while (!detectYRight(y))
-        {
-            RCLCPP_INFO(this->get_logger(), "yyyy");
-            
+        {   
             double d = y - current_position_.y;
             if (d > 0) {
                 setVel(20, 0);
@@ -167,6 +162,7 @@ private:
         msg.linear.x  = linear;    
         msg.angular.z = angular;   
         cmd_pub_->publish(msg);
+        RCLCPP_INFO(this->get_logger(), "x:%.3f, y:%.3f yaw_:%.3f", current_position_.x, current_position_.y, yaw_ / (2 * M_PI) * 360);
     }
 
     static double quat_to_yaw(double x, double y, double z, double w)
@@ -182,7 +178,7 @@ private:
         yaw_ = quat_to_yaw(o.x, o.y, o.z, o.w);
         current_position_.x = x;
         current_position_.y = y;
-        RCLCPP_INFO(this->get_logger(), "x:%.3f, y:%.3f yaw_:%.3f", x, y, yaw_ / (2 * M_PI) * 360);
+        //RCLCPP_INFO(this->get_logger(), "x:%.3f, y:%.3f yaw_:%.3f", x, y, yaw_ / (2 * M_PI) * 360);
     }
 
     // 服务回调函数：只负责更新目标位置
@@ -192,19 +188,21 @@ private:
 
         RCLCPP_INFO(this->get_logger(), "收到下单请求: x=%ld, y=%ld", request->a, request->b);
 
-        // 更新当前位置（TF 定时器会自动读取并发布）
         Position pos;
         pos.x = static_cast<int>(request->a);
         pos.y = static_cast<int>(request->b);
         positionList.push_back(pos);
         
 
-        RCLCPP_INFO(this->get_logger(), "已更新目标位置");
-        if (worker && worker->joinable()) {
-            worker->join();      // 回收上一轮已经结束的线程
-        }
+        RCLCPP_INFO(this->get_logger(), "已更新目标位置，队列数量：%ld", positionList.size());
+        /*if (worker && worker->joinable()) {
+            worker->join();  
+        }*/
         if (!robotIsRun) {
             //worker->detach();
+            if (worker) {
+                delete worker;
+            }
             worker = new std::thread(&XiaDanServer::runRobot, this);
         }
     }
