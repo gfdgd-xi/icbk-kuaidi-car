@@ -1,0 +1,101 @@
+#include <rclcpp/rclcpp.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <geometry_msgs/msg/twist.hpp>
+#include <tf2_ros/transform_broadcaster.h>
+#include <geometry_msgs/msg/transform_stamped.hpp>
+#include <tf2/LinearMath/Quaternion.h>
+
+#include <cmath>
+
+class RobotDriver : public rclcpp::Node
+{
+public:
+    RobotDriver() : Node("robot_driver"), x_(0.0), y_(0.0), yaw_(0.0),
+                                    vx_(0.0), wz_(0.0)
+    {
+        this->declare_parameter<double>("cmd_vel_timeout", 0.5);
+
+        odom_pub_ = this->create_publisher<nav_msgs::msg::Odometry>("/odom", 10);
+        tf_broadcaster_ = std::make_shared<tf2_ros::TransformBroadcaster>(this);
+
+        cmd_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
+            "/cmd_vel", 10, std::bind(&RobotDriver::cmdCallback, this, std::placeholders::_1));
+
+        timer_ = this->create_wall_timer(
+            std::chrono::milliseconds(50), std::bind(&RobotDriver::update, this));
+    }
+
+private:
+    void cmdCallback(const geometry_msgs::msg::Twist::SharedPtr msg)
+    {
+        vx_ = msg->linear.x;
+        wz_ = msg->angular.z;
+        last_cmd_time_ = this->get_clock()->now();
+    }
+
+    void update()
+    {
+        const double dt = 0.05;
+
+        const double timeout = this->get_parameter("cmd_vel_timeout").as_double();
+        if ((this->get_clock()->now() - last_cmd_time_).seconds() > timeout) {
+            vx_ = 0.0;
+            wz_ = 0.0;
+        }
+
+        const double v = vx_;
+        const double w = wz_;
+
+        yaw_ += w * dt;
+        x_     += v * std::cos(yaw_) * dt;
+        y_     += v * std::sin(yaw_) * dt;
+
+        const rclcpp::Time now = this->get_clock()->now();
+        tf2::Quaternion q;
+        q.setRPY(0.0, 0.0, yaw_);
+
+        auto odom = nav_msgs::msg::Odometry();
+        odom.header.stamp        = now;
+        odom.header.frame_id = "odom";
+        odom.child_frame_id    = "base_link";
+        odom.pose.pose.position.x = x_;
+        odom.pose.pose.position.y = y_;
+        odom.pose.pose.position.z = 0.0;
+        odom.pose.pose.orientation.x = q.x();
+        odom.pose.pose.orientation.y = q.y();
+        odom.pose.pose.orientation.z = q.z();
+        odom.pose.pose.orientation.w = q.w();
+        odom.twist.twist.linear.x    = v; 
+        odom.twist.twist.angular.z = w;
+        odom_pub_->publish(odom);
+
+        geometry_msgs::msg::TransformStamped tf;
+        tf.header.stamp        = now;
+        tf.header.frame_id = "odom";
+        tf.child_frame_id    = "base_link";
+        tf.transform.translation.x = x_;
+        tf.transform.translation.y = y_;
+        tf.transform.translation.z = 0.0;
+        tf.transform.rotation.x = q.x();
+        tf.transform.rotation.y = q.y();
+        tf.transform.rotation.z = q.z();
+        tf.transform.rotation.w = q.w();
+        tf_broadcaster_->sendTransform(tf);
+    }
+
+    double x_, y_, yaw_;
+    double vx_, wz_;
+    rclcpp::Time last_cmd_time_{0, 0, RCL_ROS_TIME};
+    rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
+    rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_;
+    std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
+    rclcpp::TimerBase::SharedPtr timer_;
+};
+
+int main(int argc, char * argv[])
+{
+    rclcpp::init(argc, argv);
+    rclcpp::spin(std::make_shared<RobotDriver>());
+    rclcpp::shutdown();
+    return 0;
+}
