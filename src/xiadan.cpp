@@ -9,6 +9,7 @@
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <thread>
+#include <cmath>
 
 struct Position {
     double x;
@@ -47,6 +48,7 @@ private:
     double yaw_;
     bool robotIsRun = false;
     Position current_position_{0, 0};
+    Position mubiao_position_{0, 0};
 
     bool detectYRight(double y) {
         return current_position_.y > y - 0.5 && current_position_.y < y + 0.5;
@@ -62,11 +64,11 @@ private:
         while(positionList.size() != 0) {
             Position pos = positionList.at(0);
             RCLCPP_INFO(this->get_logger(), "aaaa");
+            mubiao_position_.x = pos.x;
+            mubiao_position_.y = pos.y;
             movePos(pos.x, pos.y);
             positionList.erase(positionList.begin());
-            RCLCPP_INFO(this->get_logger(), "签收，剩余%d个", positionList.size());
-            
-            
+            RCLCPP_INFO(this->get_logger(), "签收，剩余%ld个", positionList.size());
         }
         robotIsRun = false;
     }
@@ -162,7 +164,11 @@ private:
         msg.linear.x  = linear;    
         msg.angular.z = angular;   
         cmd_pub_->publish(msg);
-        RCLCPP_INFO(this->get_logger(), "x:%.3f, y:%.3f yaw_:%.3f", current_position_.x, current_position_.y, yaw_ / (2 * M_PI) * 360);
+        double distance = std::pow(
+            std::pow(current_position_.x - mubiao_position_.x, 2) 
+            + std::pow(current_position_.y - mubiao_position_.y, 2), 
+            0.5);
+        RCLCPP_INFO(this->get_logger(), "x:%.3f, y:%.3f yaw_:%.3f distance: %.3f", current_position_.x, current_position_.y, yaw_ / (2 * M_PI) * 360, distance);
     }
 
     static double quat_to_yaw(double x, double y, double z, double w)
