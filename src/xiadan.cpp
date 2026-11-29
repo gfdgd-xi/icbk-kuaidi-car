@@ -8,6 +8,7 @@
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include <chrono>
 #include <thread>
 #include <cmath>
 
@@ -21,6 +22,8 @@ std::vector<Position> positionList;
 class XiaDanServer : public rclcpp::Node {
 public:
     XiaDanServer(std::string name) : Node(name) {
+        this->declare_parameter("linear_speed", linear_speed);
+        this->declare_parameter("angular_speed", angular_speed);
         srv_ = this->create_service<example_interfaces::srv::AddTwoInts>(
             "xiadan_srv",
                 std::bind(&XiaDanServer::handleXiaDan, this,
@@ -46,6 +49,8 @@ private:
     rclcpp::Service<example_interfaces::srv::AddTwoInts>::SharedPtr srv_;
     double angular;
     double yaw_;
+    double angular_speed = 0.6;
+    double linear_speed = 20;
     bool robotIsRun = false;
     Position current_position_{0, 0};
     Position mubiao_position_{0, 0};
@@ -81,10 +86,10 @@ private:
         {
             double d = x - current_position_.x;
             if (d > 0) {
-                setVel(20, 0);
+                setVel(linear_speed, 0);
             }
             else {
-                setVel(-20, 0);
+                setVel(-linear_speed, 0);
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
@@ -109,10 +114,10 @@ private:
         {   
             double d = y - current_position_.y;
             if (d > 0) {
-                setVel(20, 0);
+                setVel(linear_speed, 0);
             }
             else {
-                setVel(-20, 0);
+                setVel(-linear_speed, 0);
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
@@ -126,18 +131,18 @@ private:
         {
             if (angle > yaw) {
                 if (std::abs(angle - yaw) > 10) {
-                    setVel(0, 0.6);
+                    setVel(0, angular_speed);
                 }
                 else {
-                    setVel(0, 0.2);
+                    setVel(0, angular_speed / 3);
                 }
             }
             else {
                 if (std::abs(angle - yaw) > 10) {
-                    setVel(0, -0.6);
+                    setVel(0, -angular_speed);
                 }
                 else {
-                    setVel(0, -0.2);
+                    setVel(0, -angular_speed / 3);
                 }
             }
             
@@ -147,11 +152,10 @@ private:
     }
 
     void timerCallback()
-{
-    /*RCLCPP_WARN(this->get_logger(), "pubs=%zu  pos=(%.3f, %.3f)  yaw=%.3f",
-                odom_sub_->get_publisher_count(),
-                current_position_.x, current_position_.y, yaw_);*/
-}
+    {
+        this->get_parameter("linear_speed", linear_speed);
+        this->get_parameter("angular_speed", angular_speed);
+    }
 
     void setPos() 
     {
