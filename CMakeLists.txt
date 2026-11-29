@@ -29,13 +29,19 @@ endif()
 ament_package()
 add_executable(xiadan src/xiadan.cpp)
 add_executable(robot src/robot.cpp)
+add_executable(client src/client.cpp)
 ament_target_dependencies(xiadan rclcpp tf2_ros example_interfaces tf2 tf2_geometry_msgs nav_msgs)
 ament_target_dependencies(robot rclcpp tf2_ros example_interfaces tf2 tf2_geometry_msgs nav_msgs)
+ament_target_dependencies(client rclcpp tf2_ros example_interfaces tf2 tf2_geometry_msgs nav_msgs)
 install(TARGETS
   xiadan
   DESTINATION lib/${PROJECT_NAME}
 )
 install(TARGETS
   robot
+  DESTINATION lib/${PROJECT_NAME}
+)
+install(TARGETS
+  client
   DESTINATION lib/${PROJECT_NAME}
 )

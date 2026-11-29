@@ -11,6 +11,7 @@
 #include <chrono>
 #include <thread>
 #include <cmath>
+#include <std_msgs/msg/string.hpp>
 
 struct Position {
     double x;
@@ -29,6 +30,7 @@ public:
                 std::bind(&XiaDanServer::handleXiaDan, this,
                 std::placeholders::_1, std::placeholders::_2));
         cmd_pub_ = this->create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
+        qianshou_pub_ = this->create_publisher<std_msgs::msg::String>("/qianshou", 10);
 
         odom_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
             "/odom", rclcpp::SensorDataQoS(),
@@ -44,6 +46,7 @@ public:
 private:
     std::thread *worker = NULL;
     rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_pub_;
+    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr qianshou_pub_;
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
     rclcpp::TimerBase::SharedPtr timer_;  
     rclcpp::Service<example_interfaces::srv::AddTwoInts>::SharedPtr srv_;
@@ -73,6 +76,9 @@ private:
             mubiao_position_.y = pos.y;
             movePos(pos.x, pos.y);
             positionList.erase(positionList.begin());
+            std_msgs::msg::String msg;
+            msg.data = "(" + std::to_string(mubiao_position_.x) + ", " + std::to_string(mubiao_position_.y) + ")";
+            qianshou_pub_->publish(msg);
             RCLCPP_INFO(this->get_logger(), "签收，剩余%ld个", positionList.size());
         }
         robotIsRun = false;
@@ -153,8 +159,18 @@ private:
 
     void timerCallback()
     {
-        this->get_parameter("linear_speed", linear_speed);
-        this->get_parameter("angular_speed", angular_speed);
+        double new_linear_speed, new_angular_speed;
+        this->get_parameter("linear_speed", new_linear_speed);
+        this->get_parameter("angular_speed", new_angular_speed);
+        if (new_linear_speed != linear_speed) {
+            RCLCPP_INFO(this->get_logger(), "linear change: %.3f->%.3f", linear_speed, new_linear_speed);
+            linear_speed = new_linear_speed;
+            
+        }
+        if (new_angular_speed != angular_speed) {
+            RCLCPP_INFO(this->get_logger(), "angular change: %.3f->%.3f", angular_speed, new_angular_speed);
+            angular_speed = new_angular_speed;
+        }
     }
 
     void setPos() 
