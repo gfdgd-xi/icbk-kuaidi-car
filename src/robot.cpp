@@ -4,7 +4,8 @@
 #include <tf2_ros/transform_broadcaster.h>
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <tf2/LinearMath/Quaternion.h>
-
+#include <random>
+#include <cstdint>
 #include <cmath>
 
 class RobotDriver : public rclcpp::Node
@@ -26,6 +27,15 @@ public:
     }
 
 private:
+    double getRand() {
+        bool isZheng = rand() % 2;
+        if (isZheng)
+        {
+            return (rand() % 100) / 100 / 10;
+        }
+        return -(rand() % 100) / 100 / 10;
+    }
+
     void cmdCallback(const geometry_msgs::msg::Twist::SharedPtr msg)
     {
         vx_ = msg->linear.x;
@@ -46,9 +56,9 @@ private:
         const double v = vx_;
         const double w = wz_;
 
-        yaw_ += w * dt;
-        x_     += v * std::cos(yaw_) * dt;
-        y_     += v * std::sin(yaw_) * dt;
+        yaw_ += w * dt + getRand() / 10;
+        x_     += v * std::cos(yaw_) * dt + getRand();
+        y_     += v * std::sin(yaw_) * dt + getRand();
 
         const rclcpp::Time now = this->get_clock()->now();
         tf2::Quaternion q;
@@ -94,6 +104,7 @@ private:
 
 int main(int argc, char * argv[])
 {
+    srand(time(0));
     rclcpp::init(argc, argv);
     rclcpp::spin(std::make_shared<RobotDriver>());
     rclcpp::shutdown();
