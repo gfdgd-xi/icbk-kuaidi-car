@@ -16,6 +16,7 @@ public:
     {
         tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(this);
         this->declare_parameter<double>("cmd_vel_timeout", 0.5);
+        this->declare_parameter<int>("publish_time", 50);
 
         odom_pub_ = this->create_publisher<nav_msgs::msg::Odometry>("/odom", 10);
         tf_broadcaster_ = std::make_shared<tf2_ros::TransformBroadcaster>(this);
@@ -23,8 +24,10 @@ public:
         cmd_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
             "/cmd_vel", 10, std::bind(&RobotDriver::cmdCallback, this, std::placeholders::_1));
 
-        timer_ = this->create_wall_timer(
-            std::chrono::milliseconds(50), std::bind(&RobotDriver::update, this));
+        /*timer_ = this->create_wall_timer(
+            std::chrono::milliseconds(50), std::bind(&RobotDriver::update, this));*/
+        speed_timer_ = this->create_wall_timer(
+            std::chrono::milliseconds(100), std::bind(&RobotDriver::move, this));
 
         tf.header.stamp        = this->now();
         tf.header.frame_id = "odom";
@@ -35,6 +38,8 @@ public:
         tf.transform.rotation.y = quat.y();
         tf.transform.rotation.z = quat.z();
         tf.transform.rotation.w = quat.w();
+
+        publishThread = new std::thread(&RobotDriver::update, this);
     }
 
 private:
@@ -42,9 +47,9 @@ private:
         bool isZheng = rand() % 2;
         if (isZheng)
         {
-            return (rand() % 100) / 100.0 / 10;
+            return (rand() % 100) / 100.0 / 50;
         }
-        return -(rand() % 100) / 100.0/ 10;
+        return -(rand() % 100) / 100.0/ 50;
     }
 
     void cmdCallback(const geometry_msgs::msg::Twist::SharedPtr msg)
@@ -54,7 +59,7 @@ private:
         last_cmd_time_ = this->get_clock()->now();
     }
 
-    void update()
+    void move()
     {
         const double dt = 0.05;
 
@@ -72,47 +77,54 @@ private:
             x_     += v * std::cos(yaw_) * dt + getRand();
             y_     += v * std::sin(yaw_) * dt + getRand();
         }
-        
+    }
 
-        const rclcpp::Time now = this->get_clock()->now();
-        tf2::Quaternion q;
-        q.setRPY(0.0, 0.0, yaw_);
+    void update()
+    {
+        while(1) {
+            const rclcpp::Time now = this->get_clock()->now();
+            tf2::Quaternion q;
+            q.setRPY(0.0, 0.0, yaw_);
 
-        auto odom = nav_msgs::msg::Odometry();
-        odom.header.stamp        = now;
-        odom.header.frame_id = "odom";
-        odom.child_frame_id    = "base_link";
-        odom.pose.pose.position.x = x_;
-        odom.pose.pose.position.y = y_;
-        odom.pose.pose.position.z = 0.0;
-        odom.pose.pose.orientation.x = q.x();
-        odom.pose.pose.orientation.y = q.y();
-        odom.pose.pose.orientation.z = q.z();
-        odom.pose.pose.orientation.w = q.w();
-        odom.twist.twist.linear.x    = v; 
-        odom.twist.twist.angular.z = w;
-        odom_pub_->publish(odom);
+            auto odom = nav_msgs::msg::Odometry();
+            odom.header.stamp        = now;
+            odom.header.frame_id = "odom";
+            odom.child_frame_id    = "base_link";
+            odom.pose.pose.position.x = x_;
+            odom.pose.pose.position.y = y_;
+            odom.pose.pose.position.z = 0.0;
+            odom.pose.pose.orientation.x = q.x();
+            odom.pose.pose.orientation.y = q.y();
+            odom.pose.pose.orientation.z = q.z();
+            odom.pose.pose.orientation.w = q.w();
+            odom.twist.twist.linear.x    = vx_; 
+            odom.twist.twist.angular.z = wz_;
+            odom_pub_->publish(odom);
 
-        
-        tf.header.stamp = this->now();
-        tf.transform.translation.x = x_;
-        tf.transform.translation.y = y_;
-        tf.transform.translation.z = 0.0;
-        tf.transform.rotation.x = q.x();
-        tf.transform.rotation.y = q.y();
-        tf.transform.rotation.z = q.z();
-        tf.transform.rotation.w = q.w();
-        tf_broadcaster_->sendTransform(tf);
+            
+            tf.header.stamp = this->now();
+            tf.transform.translation.x = x_;
+            tf.transform.translation.y = y_;
+            tf.transform.translation.z = 0.0;
+            tf.transform.rotation.x = q.x();
+            tf.transform.rotation.y = q.y();
+            tf.transform.rotation.z = q.z();
+            tf.transform.rotation.w = q.w();
+            tf_broadcaster_->sendTransform(tf);
+            std::this_thread::sleep_for(std::chrono::milliseconds(this->get_parameter("publish_time").as_int()));
+        }
     }
 
     double x_, y_, yaw_;
     double vx_, wz_;
+    std::thread *publishThread = NULL;
     geometry_msgs::msg::TransformStamped tf;
     rclcpp::Time last_cmd_time_{0, 0, RCL_ROS_TIME};
     rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_;
     std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
     rclcpp::TimerBase::SharedPtr timer_;
+    rclcpp::TimerBase::SharedPtr speed_timer_;
 };
 
 int main(int argc, char * argv[])

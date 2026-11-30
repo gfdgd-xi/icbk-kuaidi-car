@@ -61,11 +61,11 @@ private:
     int finishIndex = 0;
 
     bool detectYRight(double y) {
-        return current_position_.y > y - 0.5 && current_position_.y < y + 0.5;
+        return current_position_.y > y - 0.1 && current_position_.y < y + 0.1;
     }
 
     bool detectXRight(double x) {
-        return current_position_.x > x - 0.5 && current_position_.x < x + 0.5;
+        return current_position_.x > x - 0.1 && current_position_.x < x + 0.1;
     }
 
     void runRobot()
@@ -243,62 +243,6 @@ private:
         response->sum = subIndex;
     }
 };
-/*class XiaDanServer: public rclcpp::Node {
-public:
-    XiaDanServer(std::string name): Node(name) {
-        tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(this);
-        xiaDanServer = this->create_service<example_interfaces::srv::AddTwoInts>(
-            "xiadan_srv",
-            std::bind(&XiaDanServer::handleXiaDan, 
-                this,
-                std::placeholders::_1, std::placeholders::_2));
-        timer_ = this->create_wall_timer(
-            std::chrono::milliseconds(100),
-            std::bind(&XiaDanServer::publishTF, this));
-        transform.header.stamp = this->now();
-        transform.header.frame_id = "odom";
-        transform.child_frame_id = "base_link";
-        auto quat = tf2::Quaternion();
-        quat.setRPY(0, 0, 0);
-        transform.transform.rotation.x = quat.x();
-        transform.transform.rotation.y = quat.y();
-        transform.transform.rotation.z = quat.z();
-        transform.transform.rotation.w = quat.w();
-    }
-private:
-    rclcpp::TimerBase::SharedPtr timer_;
-    rclcpp::Service<example_interfaces::srv::AddTwoInts>::SharedPtr xiaDanServer;
-    std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
-    geometry_msgs::msg::TransformStamped transform;
-    Position current_position_{0, 0};
-
-    void publishTF() {
-        transform.header.stamp = this->now();
-        transform.transform.translation.x = current_position_.x;
-        transform.transform.translation.y = current_position_.y;
-        transform.transform.translation.z = 0.0;
-        tf_broadcaster_->sendTransform(transform);
-    }
-
-    void robotRun() {
-        for (auto i: positionList) {
-            transform.header.stamp = this->now();
-            transform.transform.translation.x = i.x;
-            transform.transform.translation.y = i.y;
-            transform.transform.translation.z = 0.0;
-            tf_broadcaster_->sendTransform(transform);
-            std::cout << "x" << i.x << " y" << i.y << std::endl;
-        }
-    }
-
-    void handleXiaDan(
-        const std::shared_ptr<example_interfaces::srv::AddTwoInts::Request> request,
-        std::shared_ptr<example_interfaces::srv::AddTwoInts::Response> response) {
-            RCLCPP_INFO(this->get_logger(), "x: %ld y: %ld", request->a, request->b);
-        current_position_.x = static_cast<int>(request->a);
-        current_position_.y = static_cast<int>(request->b);
-    }
-};*/
 
 int main(int argc, char** argv) {
     rclcpp::init(argc, argv);
