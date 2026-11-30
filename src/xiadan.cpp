@@ -218,15 +218,16 @@ private:
     void handleXiaDan(
         const std::shared_ptr<example_interfaces::srv::AddTwoInts::Request> request,
         std::shared_ptr<example_interfaces::srv::AddTwoInts::Response> response) {
+        ++subIndex;
 
-        RCLCPP_INFO(this->get_logger(), "收到下单请求: x=%ld, y=%ld", request->a, request->b);
+        RCLCPP_INFO(this->get_logger(), "收到下单请求: x=%ld, y=%ld id=%d", request->a, request->b, subIndex);
 
         Position pos;
         pos.x = static_cast<int>(request->a);
         pos.y = static_cast<int>(request->b);
         positionList.push_back(pos);
         
-
+        
         RCLCPP_INFO(this->get_logger(), "已更新目标位置，队列数量：%ld", positionList.size());
 
         if (!robotIsRun) {
@@ -238,7 +239,7 @@ private:
             }
             worker = new std::thread(&XiaDanServer::runRobot, this);
         }
-        ++subIndex;
+        
         response->sum = subIndex;
     }
 };

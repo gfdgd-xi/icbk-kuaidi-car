@@ -14,6 +14,7 @@ public:
     RobotDriver() : Node("robot_driver"), x_(0.0), y_(0.0), yaw_(0.0),
                                     vx_(0.0), wz_(0.0)
     {
+        tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(this);
         this->declare_parameter<double>("cmd_vel_timeout", 0.5);
 
         odom_pub_ = this->create_publisher<nav_msgs::msg::Odometry>("/odom", 10);
@@ -24,6 +25,16 @@ public:
 
         timer_ = this->create_wall_timer(
             std::chrono::milliseconds(50), std::bind(&RobotDriver::update, this));
+
+        tf.header.stamp        = this->now();
+        tf.header.frame_id = "odom";
+        tf.child_frame_id    = "base_link";
+        auto quat = tf2::Quaternion();
+        quat.setRPY(0, 0, 0);
+        tf.transform.rotation.x = quat.x();
+        tf.transform.rotation.y = quat.y();
+        tf.transform.rotation.z = quat.z();
+        tf.transform.rotation.w = quat.w();
     }
 
 private:
@@ -31,9 +42,9 @@ private:
         bool isZheng = rand() % 2;
         if (isZheng)
         {
-            return (rand() % 100) / 100 / 10;
+            return (rand() % 100) / 100.0 / 10;
         }
-        return -(rand() % 100) / 100 / 10;
+        return -(rand() % 100) / 100.0/ 10;
     }
 
     void cmdCallback(const geometry_msgs::msg::Twist::SharedPtr msg)
@@ -57,8 +68,11 @@ private:
         const double w = wz_;
 
         yaw_ += w * dt + getRand() / 10;
-        x_     += v * std::cos(yaw_) * dt + getRand();
-        y_     += v * std::sin(yaw_) * dt + getRand();
+        if (v) {
+            x_     += v * std::cos(yaw_) * dt + getRand();
+            y_     += v * std::sin(yaw_) * dt + getRand();
+        }
+        
 
         const rclcpp::Time now = this->get_clock()->now();
         tf2::Quaternion q;
@@ -79,10 +93,8 @@ private:
         odom.twist.twist.angular.z = w;
         odom_pub_->publish(odom);
 
-        geometry_msgs::msg::TransformStamped tf;
-        tf.header.stamp        = now;
-        tf.header.frame_id = "odom";
-        tf.child_frame_id    = "base_link";
+        
+        tf.header.stamp = this->now();
         tf.transform.translation.x = x_;
         tf.transform.translation.y = y_;
         tf.transform.translation.z = 0.0;
@@ -95,6 +107,7 @@ private:
 
     double x_, y_, yaw_;
     double vx_, wz_;
+    geometry_msgs::msg::TransformStamped tf;
     rclcpp::Time last_cmd_time_{0, 0, RCL_ROS_TIME};
     rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_;
