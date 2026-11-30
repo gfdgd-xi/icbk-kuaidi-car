@@ -57,6 +57,8 @@ private:
     bool robotIsRun = false;
     Position current_position_{0, 0};
     Position mubiao_position_{0, 0};
+    int subIndex = 0;
+    int finishIndex = 0;
 
     bool detectYRight(double y) {
         return current_position_.y > y - 0.5 && current_position_.y < y + 0.5;
@@ -76,8 +78,13 @@ private:
             mubiao_position_.y = pos.y;
             movePos(pos.x, pos.y);
             positionList.erase(positionList.begin());
+            ++finishIndex;
             std_msgs::msg::String msg;
-            msg.data = "(" + std::to_string(mubiao_position_.x) + ", " + std::to_string(mubiao_position_.y) + ")";
+            msg.data = std::to_string((int)mubiao_position_.x)
+                + "," 
+                + std::to_string((int)mubiao_position_.y)
+                + ","
+                + std::to_string(finishIndex);
             qianshou_pub_->publish(msg);
             RCLCPP_INFO(this->get_logger(), "签收，剩余%ld个", positionList.size());
         }
@@ -221,16 +228,18 @@ private:
         
 
         RCLCPP_INFO(this->get_logger(), "已更新目标位置，队列数量：%ld", positionList.size());
-        /*if (worker && worker->joinable()) {
-            worker->join();  
-        }*/
+
         if (!robotIsRun) {
-            //worker->detach();
             if (worker) {
+                if (worker->joinable()) {
+                    worker->detach();
+                }
                 delete worker;
             }
             worker = new std::thread(&XiaDanServer::runRobot, this);
         }
+        ++subIndex;
+        response->sum = subIndex;
     }
 };
 /*class XiaDanServer: public rclcpp::Node {
