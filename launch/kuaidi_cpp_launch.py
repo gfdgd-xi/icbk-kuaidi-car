@@ -16,7 +16,7 @@ def generate_launch_description():
         executable="xiadan",
         parameters=[
             {
-                "linear_speed": 1.0,
+                "linear_speed": 20.0,
                 "angular_speed": 0.6
             }
         ]
