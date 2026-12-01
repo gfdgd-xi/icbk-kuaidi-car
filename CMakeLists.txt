@@ -13,6 +13,7 @@ find_package(tf2_ros REQUIRED)
 find_package(example_interfaces REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
+find_package(rosidl_default_generators REQUIRED)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -26,6 +27,11 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
+rosidl_generate_interfaces(${PROJECT_NAME}
+  "srv/XiaDan.srv"
+  DEPENDENCIES geometry_msgs)
+rosidl_get_typesupport_target(cpp_typesupport_target ${PROJECT_NAME} "rosidl_typesupport_cpp")
+
 ament_package()
 add_executable(xiadan src/xiadan.cpp)
 add_executable(robot src/robot.cpp)
@@ -33,6 +39,8 @@ add_executable(client src/client.cpp)
 ament_target_dependencies(xiadan rclcpp tf2_ros example_interfaces tf2 tf2_geometry_msgs nav_msgs)
 ament_target_dependencies(robot rclcpp tf2_ros example_interfaces tf2 tf2_geometry_msgs nav_msgs)
 ament_target_dependencies(client rclcpp tf2_ros example_interfaces tf2 tf2_geometry_msgs nav_msgs)
+target_link_libraries(xiadan "${cpp_typesupport_target}")
+target_link_libraries(client "${cpp_typesupport_target}")
 install(TARGETS
   xiadan
   DESTINATION lib/${PROJECT_NAME}

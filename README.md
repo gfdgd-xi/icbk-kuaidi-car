@@ -9,7 +9,7 @@ ros2 launch kuaidi_cpp kuaidi_cpp_launch.py
 下单：  
 
 ```bash
-ros2 run kuaidi_cpp client 3 2  # x,y 坐标，只支持int类型
+ros2 run kuaidi_cpp client 3 2  # x,y 坐标，只支持int/float类型
 ```
 
 rqt_graph:  

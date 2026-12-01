@@ -1,19 +1,18 @@
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <geometry_msgs/msg/twist.hpp>
-#include <example_interfaces/srv/add_two_ints.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <string>
-#include <example_interfaces/srv/add_two_ints.hpp>
 #include <std_msgs/msg/string.hpp>
+#include "kuaidi_cpp/srv/xia_dan.hpp"
 
 class XiaDanClient : public rclcpp::Node {
 public:
     XiaDanClient(std::string name) : Node(name) {
-        client_ = this->create_client<example_interfaces::srv::AddTwoInts>("/xiadan_srv");
+        client_ = this->create_client<kuaidi_cpp::srv::XiaDan>("/xiadan_srv");
         qianshou_sub_ = this->create_subscription<std_msgs::msg::String>("/qianshou", 10, std::bind(&XiaDanClient::handleQianShou, this, std::placeholders::_1));
     }
 
-    void send_request(int a, int b)
+    void send_request(double a, double b)
     {
         while(!client_->wait_for_service(std::chrono::seconds(1))) {
             if (!rclcpp::ok()) {
@@ -21,9 +20,9 @@ public:
             }
             RCLCPP_INFO(this->get_logger(), "Waiting server...");
         }
-        auto request = std::make_shared<example_interfaces::srv::AddTwoInts_Request>();
-        request->a = a;
-        request->b = b;
+        auto request = std::make_shared<kuaidi_cpp::srv::XiaDan_Request>();
+        request->x = a;
+        request->y = b;
         sendA = a;
         sendB = b;
         client_->async_send_request(
@@ -36,24 +35,24 @@ private:
     int sendA, sendB;
     int index;
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr qianshou_sub_;
-    rclcpp::Client<example_interfaces::srv::AddTwoInts>::SharedPtr client_;
+    rclcpp::Client<kuaidi_cpp::srv::XiaDan>::SharedPtr client_;
 
-    void handleXiaDanServer(rclcpp::Client<example_interfaces::srv::AddTwoInts>::SharedFuture result)
+    void handleXiaDanServer(rclcpp::Client<kuaidi_cpp::srv::XiaDan>::SharedFuture result)
     {
-        index = result.get()->sum;
+        index = result.get()->id;
         RCLCPP_INFO(this->get_logger(), "已下单, id: %d", index);
     }
 
     void handleQianShou(const std_msgs::msg::String::SharedPtr msg)
     {
         std::stringstream ss(msg->data);
-        int a = 0, b = 0, index = 0;
+        double a = 0, b = 0, index = 0;
         char comma;
         ss >> a >> comma >> b >> comma >> index;
         if (this->index != index) {
             return;
         }
-        RCLCPP_INFO(this->get_logger(), "[id: %d (%d, %d)]: 已签收", index, a, b);
+        RCLCPP_INFO(this->get_logger(), "[id: %.3f (%.3f, %.3f)]: 已签收", index, a, b);
         exit(0);
     }
 };
@@ -62,7 +61,7 @@ int main(int argc, char** argv)
 {
     rclcpp::init(argc, argv);
     auto node = std::make_shared<XiaDanClient>("xiadan_client");
-    node->send_request(atoi(argv[1]), atoi(argv[2]));
+    node->send_request(std::stod(argv[1]), std::atoi(argv[2]));
     rclcpp::spin(node);
     rclcpp::shutdown();
     return 0;

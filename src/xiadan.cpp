@@ -1,5 +1,4 @@
 #include <rclcpp/rclcpp.hpp>
-#include <example_interfaces/srv/add_two_ints.hpp>
 #include <string>
 #include <vector>
 #include <tf2/utils.h>
@@ -12,6 +11,7 @@
 #include <thread>
 #include <cmath>
 #include <std_msgs/msg/string.hpp>
+#include "kuaidi_cpp/srv/xia_dan.hpp"
 
 struct Position {
     double x;
@@ -25,7 +25,7 @@ public:
     XiaDanServer(std::string name) : Node(name) {
         this->declare_parameter("linear_speed", linear_speed);
         this->declare_parameter("angular_speed", angular_speed);
-        srv_ = this->create_service<example_interfaces::srv::AddTwoInts>(
+        srv_ = this->create_service<kuaidi_cpp::srv::XiaDan>(
             "xiadan_srv",
                 std::bind(&XiaDanServer::handleXiaDan, this,
                 std::placeholders::_1, std::placeholders::_2));
@@ -49,7 +49,7 @@ private:
     rclcpp::Publisher<std_msgs::msg::String>::SharedPtr qianshou_pub_;
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
     rclcpp::TimerBase::SharedPtr timer_;  
-    rclcpp::Service<example_interfaces::srv::AddTwoInts>::SharedPtr srv_;
+    rclcpp::Service<kuaidi_cpp::srv::XiaDan>::SharedPtr srv_;
     double angular;
     double yaw_;
     double angular_speed = 0.6;
@@ -61,11 +61,11 @@ private:
     int finishIndex = 0;
 
     bool detectYRight(double y) {
-        return current_position_.y > y - 0.1 && current_position_.y < y + 0.1;
+        return current_position_.y > y - 0.05 && current_position_.y < y + 0.05;
     }
 
     bool detectXRight(double x) {
-        return current_position_.x > x - 0.1 && current_position_.x < x + 0.1;
+        return current_position_.x > x - 0.05 && current_position_.x < x + 0.05;
     }
 
     void runRobot()
@@ -80,9 +80,9 @@ private:
             positionList.erase(positionList.begin());
             ++finishIndex;
             std_msgs::msg::String msg;
-            msg.data = std::to_string((int)mubiao_position_.x)
+            msg.data = std::to_string((double)mubiao_position_.x)
                 + "," 
-                + std::to_string((int)mubiao_position_.y)
+                + std::to_string((double)mubiao_position_.y)
                 + ","
                 + std::to_string(finishIndex);
             qianshou_pub_->publish(msg);
@@ -91,7 +91,7 @@ private:
         robotIsRun = false;
     }
 
-    void moveXLine(int x) 
+    void moveXLine(double x) 
     {
         setVel(0, 0);
         rolling(0);
@@ -109,7 +109,7 @@ private:
         
     }
 
-    void movePos(int x, int y) 
+    void movePos(double x, double y) 
     {
         while (!detectXRight(x) || !detectYRight(y))
         {
@@ -216,15 +216,15 @@ private:
 
     // 服务回调函数：只负责更新目标位置
     void handleXiaDan(
-        const std::shared_ptr<example_interfaces::srv::AddTwoInts::Request> request,
-        std::shared_ptr<example_interfaces::srv::AddTwoInts::Response> response) {
+        const std::shared_ptr<kuaidi_cpp::srv::XiaDan::Request> request,
+        std::shared_ptr<kuaidi_cpp::srv::XiaDan::Response> response) {
         ++subIndex;
 
-        RCLCPP_INFO(this->get_logger(), "收到下单请求: x=%ld, y=%ld id=%d", request->a, request->b, subIndex);
+        RCLCPP_INFO(this->get_logger(), "收到下单请求: x=%.3f, y=%.3f id=%d", request->x, request->y, subIndex);
 
         Position pos;
-        pos.x = static_cast<int>(request->a);
-        pos.y = static_cast<int>(request->b);
+        pos.x = static_cast<double>(request->x);
+        pos.y = static_cast<double>(request->y);
         positionList.push_back(pos);
         
         
@@ -240,7 +240,7 @@ private:
             worker = new std::thread(&XiaDanServer::runRobot, this);
         }
         
-        response->sum = subIndex;
+        response->id = subIndex;
     }
 };
 
