@@ -91,6 +91,42 @@ private:
         robotIsRun = false;
     }
 
+    void move(double x, double y)
+    {
+        setVel(0, 0);
+        double dx = x - current_position_.x;
+        double dy = y - current_position_.y;
+        double angle = std::atan2(dy, dx) * 180.0 / M_PI;
+        bool detectX = (std::abs(dx) > std::abs(dy));
+        bool symbolX = (x > current_position_.x);
+        bool symbolY = (y > current_position_.y);
+        rolling(angle);
+        setVel(0, 0);
+        while ((detectX && !detectXRight(x)) || (!detectX && !detectYRight(y)))
+        {
+            if (detectX) {
+                double symbol = (x > current_position_.x);
+                if (symbol == symbolX) {
+                    setVel(linear_speed, 0);
+                }
+                else {
+                    setVel(-linear_speed, 0);
+                }
+            }
+            else {
+                double symbol = (y > current_position_.y);
+                if (symbol == symbolY) {
+                    setVel(linear_speed, 0);
+                }
+                else {
+                    setVel(-linear_speed, 0);
+                }
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        
+    }
+
     void moveXLine(double x) 
     {
         setVel(0, 0);
@@ -113,8 +149,9 @@ private:
     {
         while (!detectXRight(x) || !detectYRight(y))
         {
-            moveXLine(x);
-            moveYLine(y);
+            /*moveXLine(x);
+            moveYLine(y);*/
+            move(x, y);
         }
         setVel(0, 0);
     }
@@ -139,23 +176,24 @@ private:
 
     void rolling(double angle)
     {
-        double yaw = yaw_ / (2 * M_PI) * 360;
-        while (yaw < angle - 0.5 || yaw > angle + 0.5)
+        double yaw = yaw_ / (2.0 * M_PI) * 360.0;
+        RCLCPP_INFO(this->get_logger(), "angle: %.3f", yaw);
+        while (yaw < angle - 1 || yaw > angle + 1)
         {
             if (angle > yaw) {
-                if (std::abs(angle - yaw) > 10) {
+                if (std::abs(angle - yaw) > 5) {
                     setVel(0, angular_speed);
                 }
                 else {
-                    setVel(0, angular_speed / 3);
+                    setVel(0, angular_speed / 5);
                 }
             }
             else {
-                if (std::abs(angle - yaw) > 10) {
+                if (std::abs(angle - yaw) > 5) {
                     setVel(0, -angular_speed);
                 }
                 else {
-                    setVel(0, -angular_speed / 3);
+                    setVel(0, -angular_speed / 5);
                 }
             }
             
