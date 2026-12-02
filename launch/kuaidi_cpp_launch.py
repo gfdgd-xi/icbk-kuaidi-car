@@ -17,7 +17,7 @@ def generate_launch_description():
         parameters=[
             {
                 "linear_speed": 2.0,
-                "angular_speed": 0.6
+                "angular_speed": 5.0
             }
         ]
     )

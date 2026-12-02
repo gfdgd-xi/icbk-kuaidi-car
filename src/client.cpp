@@ -21,6 +21,7 @@ public:
             RCLCPP_INFO(this->get_logger(), "Waiting server...");
         }
         auto request = std::make_shared<kuaidi_cpp::srv::XiaDan_Request>();
+        RCLCPP_INFO(this->get_logger(), "Send data: %.3f %.3f", a, b);
         request->x = a;
         request->y = b;
         sendA = a;
@@ -32,7 +33,7 @@ public:
     }
 
 private:
-    int sendA, sendB;
+    double sendA, sendB;
     int index;
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr qianshou_sub_;
     rclcpp::Client<kuaidi_cpp::srv::XiaDan>::SharedPtr client_;
@@ -61,7 +62,7 @@ int main(int argc, char** argv)
 {
     rclcpp::init(argc, argv);
     auto node = std::make_shared<XiaDanClient>("xiadan_client");
-    node->send_request(std::stod(argv[1]), std::atoi(argv[2]));
+    node->send_request(std::stod(argv[1]), std::stod(argv[2]));
     rclcpp::spin(node);
     rclcpp::shutdown();
     return 0;

@@ -94,6 +94,48 @@ private:
     void move(double x, double y)
     {
         setVel(0, 0);
+        while (!detectXRight(x) || !detectYRight(y))
+        {
+            double dx = x - current_position_.x;
+            double dy = y - current_position_.y;
+            double angle = 0;
+            angle = std::atan2(dy, dx) * 180.0 / M_PI;
+            double distance = calcDistance();
+            double speed = linear_speed;
+            double yaw = yaw_ / (2.0 * M_PI) * 360.0;
+            double angular;
+            // 处理目标在机器人正后方的情况
+            /*if (((angle < 90 && angle > -90 && (yaw > 90 || yaw < -90))
+                || (yaw < 90 && yaw> -90 && (angle > 90 || angle < -90))
+            ) && std::abs(angle - yaw) > 90) {
+                // 如果与目标方向的角度差的太多，则全部强制指定往一个方向转
+                // 避免符号一直变化导致打架的问题
+                angular = angular_speed;
+            }
+            else if (std::abs(angle - yaw) > 180) {
+                angular = angular_speed;
+            } else {
+                angular = angular_speed / 180.0 * (angle - yaw);
+            }*/
+            if (std::abs(angle - yaw) >= 180) {
+                angular = angular_speed / 180.0 * (yaw - angle);
+            }
+            else {
+                angular = angular_speed / 180.0 * (angle - yaw);
+            }
+            RCLCPP_INFO(this->get_logger(), "now angle: %.3f yaw: %.3f", angle, yaw);
+            if (distance < 1) {
+                speed = linear_speed / 3;
+            }
+            setVel(speed, angular);
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        
+    }
+
+    /*void move(double x, double y)
+    {
+        setVel(0, 0);
         double dx = x - current_position_.x;
         double dy = y - current_position_.y;
         double angle = std::atan2(dy, dx) * 180.0 / M_PI;
@@ -125,7 +167,7 @@ private:
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
         
-    }
+    }*/
 
     void moveXLine(double x) 
     {
@@ -178,6 +220,13 @@ private:
     {
         double yaw = yaw_ / (2.0 * M_PI) * 360.0;
         RCLCPP_INFO(this->get_logger(), "angle: %.3f", yaw);
+        setVel(0, angular_speed / 180.0 * (angle - yaw));
+    }
+
+    /*void rolling(double angle)
+    {
+        double yaw = yaw_ / (2.0 * M_PI) * 360.0;
+        RCLCPP_INFO(this->get_logger(), "angle: %.3f", yaw);
         while (yaw < angle - 1 || yaw > angle + 1)
         {
             if (angle > yaw) {
@@ -200,7 +249,7 @@ private:
             yaw = yaw_ / (2 * M_PI) * 360;
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
-    }
+    }*/
 
     void timerCallback()
     {
@@ -223,16 +272,21 @@ private:
         
     }
 
+    double calcDistance()
+    {
+        return std::pow(
+            std::pow(current_position_.x - mubiao_position_.x, 2) 
+            + std::pow(current_position_.y - mubiao_position_.y, 2), 
+            0.5);
+    }
+
     void setVel(double linear, double angular) 
     {
         geometry_msgs::msg::Twist msg;
         msg.linear.x  = linear;    
         msg.angular.z = angular;   
         cmd_pub_->publish(msg);
-        double distance = std::pow(
-            std::pow(current_position_.x - mubiao_position_.x, 2) 
-            + std::pow(current_position_.y - mubiao_position_.y, 2), 
-            0.5);
+        double distance = calcDistance();
         RCLCPP_INFO(this->get_logger(), "x:%.3f, y:%.3f yaw_:%.3f distance: %.3f", current_position_.x, current_position_.y, yaw_ / (2 * M_PI) * 360, distance);
     }
 
