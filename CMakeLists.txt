@@ -45,6 +45,10 @@ install(TARGETS
   xiadan
   DESTINATION lib/${PROJECT_NAME}
 )
+install(FILES
+  kuaidi.rviz
+  DESTINATION share/${PROJECT_NAME}/rviz
+)
 install(TARGETS
   robot
   DESTINATION lib/${PROJECT_NAME}
