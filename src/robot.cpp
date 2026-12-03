@@ -7,6 +7,9 @@
 #include <random>
 #include <cstdint>
 #include <cmath>
+#include <tf2_ros/static_transform_broadcaster.h>
+#include <vector>
+#include <string>
 
 class RobotDriver : public rclcpp::Node
 {
@@ -20,6 +23,9 @@ public:
 
         odom_pub_ = this->create_publisher<nav_msgs::msg::Odometry>("/odom", 10);
         tf_broadcaster_ = std::make_shared<tf2_ros::TransformBroadcaster>(this);
+
+        static_broadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
+        publishStaticTF();
 
         cmd_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
             "/cmd_vel", 10, std::bind(&RobotDriver::cmdCallback, this, std::placeholders::_1));
@@ -43,6 +49,48 @@ public:
     }
 
 private:
+    void publishStaticTF() {
+            auto make_static = [this](const std::string & parent,
+                                const std::string & child,
+                                double x, double y, double z,
+                                double roll, double pitch, double yaw)
+        {
+            geometry_msgs::msg::TransformStamped t;
+            t.header.stamp    = this->now();
+            t.header.frame_id = parent;
+            t.child_frame_id  = child;
+
+            t.transform.translation.x = x;
+            t.transform.translation.y = y;
+            t.transform.translation.z = z;
+
+            tf2::Quaternion q;
+            q.setRPY(roll, pitch, yaw);
+            t.transform.rotation.x = q.x();
+            t.transform.rotation.y = q.y();
+            t.transform.rotation.z = q.z();
+            t.transform.rotation.w = q.w();
+            return t;
+        };
+
+        std::vector<geometry_msgs::msg::TransformStamped> statics;
+        statics.push_back(make_static(
+            "base_link", "lidar_link",
+            lidar_x,
+            lidar_y,
+            lidar_z,
+            0.0, 0.0, 0.0));
+
+        statics.push_back(make_static(
+            "base_link", "imu_link",
+            imu_x,
+            imu_y,
+            imu_z,
+            0.0, 0.0, 0.0));
+
+        static_broadcaster_->sendTransform(statics);
+    }
+
     double getRand() {
         bool isZheng = rand() % 2;
         if (isZheng)
@@ -123,8 +171,15 @@ private:
     rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_;
     std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
+    std::shared_ptr<tf2_ros::StaticTransformBroadcaster> static_broadcaster_;
     rclcpp::TimerBase::SharedPtr timer_;
     rclcpp::TimerBase::SharedPtr speed_timer_;
+    double lidar_x = 0.15;
+    double lidar_y = 0.0;
+    double lidar_z = 0.2;
+    double imu_x = 0.0;
+    double imu_y = 0.0;
+    double imu_z = 0.0;
 };
 
 int main(int argc, char * argv[])
