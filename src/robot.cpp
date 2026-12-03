@@ -82,7 +82,7 @@ private:
             0.0, 0.0, 0.0));
 
         statics.push_back(make_static(
-            "base_link", "imu_link",
+            "base_link", "imu",
             imu_x,
             imu_y,
             imu_z,
